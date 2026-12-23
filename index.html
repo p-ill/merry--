@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>메리~~!!</title>
-  <meta property="og:title" content="메리~~!!">
+<meta property="og:type" content="website">
+<meta property="og:title" content="메리~~!!">
 <meta property="og:description" content="선물이 도착했어요! 두근두근~">
+<meta property="og:image" content="https://p-ill.github.io/merry--/thumbnail.png">
+<meta property="og:url" content="https://p-ill.github.io/merry--/">
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gamja+Flower&family=Hi+Melody&family=Jua&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#1d2b4f;font-family:Jua,sans-serif;color:#3b2f2f}
 #app{height:100%;height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;position:relative}
-#stage{flex:1;min-height:0;position:relative;backgrouㄹnd:linear-gradient(#1d2b4f,#6d83b8 60%,#cfdcf2)}
+#stage{flex:1;min-height:0;position:relative;background:linear-gradient(#1d2b4f,#6d83b8 60%,#cfdcf2)}
 canvas#c{display:block;width:100%;height:100%;touch-action:none}
 #panel{height:52%;flex:none;background:#fff8ec;border-top:4px solid #3b2f2f;display:flex;flex-direction:column}
 #tabs{display:flex;border-bottom:3px solid #3b2f2f}
@@ -55,13 +58,15 @@ textarea{height:130px;resize:none}
 #noteDraw{position:absolute;inset:0;width:100%;height:100%;touch-action:none;pointer-events:none}
 #noteDraw.on{pointer-events:auto}
 .mini{width:28px;height:36px}
+#treeMsg::after{content:'트리가 모두 차면 오래된 쪽지부터 화면에서 사라질 수 있어요';display:block;font-size:12px;color:#8a7560;margin-top:2px}
+#treeNav{position:absolute;top:calc(62px + env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;align-items:center;gap:12px;color:#fff;text-shadow:2px 2px 0 #3b2f2f}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="stage"><canvas id="c"></canvas>
     <button class="btn top" id="toTree">🎄 트리에 쪽지 달기</button>
-    <div id="treeUI" class="hide"><button class="btn top" id="fromTree">← 선물 만들기</button><div id="treeMsg"></div></div>
+    <div id="treeUI" class="hide"><button class="btn top" id="fromTree">← 선물 만들기</button><div id="treeNav" class="hide"><button class="btn" id="prevTree">◀</button><span id="treeNum"></span><button class="btn" id="nextTree">▶</button></div><div id="treeMsg"></div></div>
     <div id="giftUI" class="hide">
       <div id="title"></div>
       <div class="row" style="justify-content:center">
@@ -390,7 +395,7 @@ function animateGift(time){
   // 처음 한 번만: 편지 형광 테두리 + 상자 안쪽 바닥
   if(!paper3d.userData.glow){
     const make=(w,h,z)=>mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:'#ffeb8a',transparent:true,fog:false,toneMapped:false}),0,0,z,paper3d);
-        paper3d.userData.glow=[make(1.07,1.47,-.005),make(1.16,1.56,-.01)];
+    paper3d.userData.glow=[make(1.07,1.47,-.005),make(1.16,1.56,-.01)];
     paper3d.userData.glow.forEach(g=>g.castShadow=false);
     mesh(new THREE.BoxGeometry(1.96,.04,1.96),'#fff3df',0,.04,0,box).castShadow=false;
   }
@@ -674,8 +679,13 @@ function folded(color){ // 접힌 쪽지
   mesh(new THREE.BoxGeometry(.012,.11,.012),'#8a5a32',0,.14,0,g);
   return g;
 }
+// 트리 한 그루에 40개씩, 다 차면 다음 트리에 달린다
+const PER_TREE=40;
+let curTree=0,camFrom=new THREE.Vector3(),lookFrom=new THREE.Vector3(),lookNow=new THREE.Vector3();
+const noteTrees=()=>[noteTree,trees[1],trees[0],trees[4],trees[3]];
+const usedTrees=()=>Math.max(1,Math.min(5,Math.ceil(treeNotes.length/PER_TREE)));
 function hangNote(n){
-  const i=treeNotes.length,frac=x=>x-Math.floor(x);
+  const no=treeNotes.length,i=no%PER_TREE,frac=x=>x-Math.floor(x);
   const h=.62+frac(i*.618+.13)*1.85,a=(frac(i*.414+.5)-.5)*2.3;
   // 그 높이에서 가장 바깥쪽 가지의 반지름
   let r=.1;for(let k=0;k<3;k++){const y0=.35+k*.55;if(h>=y0&&h<=y0+1)r=Math.max(r,(1-k*.22)*(y0+1-h));}
@@ -683,7 +693,7 @@ function hangNote(n){
   m.position.set(Math.sin(a)*(r+.07),h,Math.cos(a)*(r+.07));
   m.rotation.set(0,a,(frac(i*.77)-.5)*.6);
   m.userData={n,born:0};
-  noteTree.add(m);treeNotes.push(m);
+  noteTrees()[Math.floor(no/PER_TREE)%5].add(m);treeNotes.push(m);
   return m;
 }
 function buildDesk(){
@@ -696,11 +706,11 @@ function buildDesk(){
   for(const o of [deskPaper]){const d=mesh(new THREE.CircleGeometry(.72,9),'#ffd86b',0,0,-.14,o);d.castShadow=false;scene.add(o);}
 }
 function animateTree(time){
-  const x=ease((time-treeAt)/1.4),tp=noteTree.position;
-  const tan=Math.tan(Math.PI/9),d=Math.max(8.6,2/(tan*camera.aspect));
-  const from=new THREE.Vector3(0,4.7,9.3),to=new THREE.Vector3(tp.x,3.2,tp.z+d);
-  camera.position.lerpVectors(from,to,x);
-  camera.lookAt(new THREE.Vector3(0,1.3,.6).lerp(new THREE.Vector3(tp.x,1.75,tp.z),x));
+  const x=ease((time-treeAt)/1.4),tree=noteTrees()[curTree],tp=tree.position,f=tree.scale.x/1.6;
+  const tan=Math.tan(Math.PI/9),d=Math.max(8.6,2/(tan*camera.aspect))*f;
+  camera.position.lerpVectors(camFrom,new THREE.Vector3(tp.x,3.2*f,tp.z+d),x);
+  lookNow.lerpVectors(lookFrom,new THREE.Vector3(tp.x,1.75*f,tp.z),x);
+  camera.lookAt(lookNow);
   camera.updateMatrixWorld();
   scene.fog.near=d+8;scene.fog.far=d+30;
   const dist=4,half=dist*tan;
@@ -716,24 +726,38 @@ function animateTree(time){
     m.rotation.x=Math.sin(time*1.6+i)*.12;
   });
 }
+function showTree(k){
+  curTree=(k+usedTrees())%usedTrees();
+  camFrom.copy(camera.position);lookFrom.copy(lookNow);treeAt=performance.now()/1000;
+  treeVisible(true);updateNav();
+}
+function updateNav(){
+  $('#treeNav').classList.toggle('hide',usedTrees()<2);
+  $('#treeNum').textContent=`트리 ${curTree+1} / ${usedTrees()}`;
+}
+$('#prevTree').onclick=()=>showTree(curTree-1);
+$('#nextTree').onclick=()=>showTree(curTree+1);
 function treeVisible(on){
   box.visible=!on;
-  trees.forEach(t=>t.visible=!on||t===noteTree||t.position.z<-9);
+  const cur=noteTrees()[curTree];
+  trees.forEach(t=>t.visible=!on||t===cur||t.position.z<cur.position.z-2);
   if(deskPaper) deskPaper.visible=false;
 }
 async function openTree(){
   buildDesk();
   mode='tree';treeAt=performance.now()/1000;
+  curTree=usedTrees()-1;camFrom.set(0,4.7,9.3);lookFrom.set(0,1.3,.6);lookNow.copy(lookFrom);
   $('#panel').classList.add('hide');$('#toTree').classList.add('hide');$('#treeUI').classList.remove('hide');
-  treeVisible(true);
+  treeVisible(true);updateNav();
   $('#treeMsg').textContent='편지를 눌러 쪽지를 써 보세요';
   if(!DB_URL){$('#treeMsg').textContent='미리보기: DB 주소를 넣기 전에는 쪽지가 저장되지 않아요';return;}
   try{
-    const res=await fetch(`${DB_URL}/tree.json?orderBy="$key"&limitToLast=40`);
+    const res=await fetch(`${DB_URL}/tree.json?orderBy="$key"&limitToLast=200`);
     if(!res.ok) throw 0;
     const data=await res.json()||{};
-    treeNotes.forEach(m=>noteTree.remove(m));treeNotes=[];
+    treeNotes.forEach(m=>m.removeFromParent());treeNotes=[];
     Object.keys(data).sort().forEach(k=>hangNote(data[k]));
+    if(mode==='tree') showTree(usedTrees()-1); // 가장 최근 트리부터 보여준다
   }catch{$('#treeMsg').textContent='쪽지를 불러오지 못했어요. DB 규칙을 확인해 주세요.';}
 }
 $('#toTree').onclick=openTree;
@@ -795,7 +819,9 @@ $('#hang').onclick=async()=>{
       const res=await fetch(`${DB_URL}/tree/${id}.json`,{method:'PUT',body:JSON.stringify(n)});
       if(!res.ok) throw new Error(res.status);
     }
-    hangNote(n).userData.born=performance.now()/1000;chime();
+    const m=hangNote(n);m.userData.born=performance.now()/1000;chime();
+    const k=noteTrees().indexOf(m.parent);
+    if(k!==curTree) showTree(k); else updateNav();
     noteText='';noteStrokes=[];$('#noteModal').classList.add('hide');
     $('#treeMsg').textContent='쪽지가 트리에 걸렸어요! 쪽지를 누르면 펼쳐져요';
   }catch(e){alert('쪽지를 걸지 못했어요. ('+e.message+')');}
@@ -807,7 +833,7 @@ function treeTap(){
   if(hit(deskPaper)) return writeNote(false);
   // 작은 화면에서도 누르기 쉽게 가장 가까운 쪽지를 고른다
   let best=null,min=.3;
-  for(const m of treeNotes){const d=ray.ray.distanceToPoint(m.getWorldPosition(new THREE.Vector3()));if(d<min){min=d;best=m;}}
+  for(const m of treeNotes){if(m.parent!==noteTrees()[curTree])continue;const d=ray.ray.distanceToPoint(m.getWorldPosition(new THREE.Vector3()));if(d<min){min=d;best=m;}}
   if(best) readNote(best.userData.n);
 }
 
