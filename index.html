@@ -718,9 +718,9 @@ function folded(color){ // 접힌 쪽지
 const PER_TREE=40;
 let curTree=0,camFrom=new THREE.Vector3(),lookFrom=new THREE.Vector3(),lookNow=new THREE.Vector3();
 const noteTrees=()=>[noteTree,trees[1],trees[0],trees[4],trees[3]];
-const usedTrees=()=>Math.max(1,Math.min(5,Math.ceil(treeNotes.length/PER_TREE)));
-function hangNote(n){
-  const no=treeNotes.length,i=no%PER_TREE,frac=x=>x-Math.floor(x);
+const usedTrees=()=>Math.max(1,Math.min(5,Math.ceil(treeKeys.length/PER_TREE)));
+function hangNote(n,no){
+  const i=no%PER_TREE,frac=x=>x-Math.floor(x);
   const h=.62+frac(i*.618+.13)*1.85,a=(frac(i*.414+.5)-.5)*2.3;
   // 그 높이에서 가장 바깥쪽 가지의 반지름
   let r=.1;for(let k=0;k<3;k++){const y0=.35+k*.55;if(h>=y0&&h<=y0+1)r=Math.max(r,(1-k*.22)*(y0+1-h));}
@@ -731,6 +731,26 @@ function hangNote(n){
   noteTrees()[Math.floor(no/PER_TREE)%5].add(m);treeNotes.push(m);
   return m;
 }
+// 쪽지는 보고 있는 트리 것(40개)만 그때그때 내려받는다
+let treeKeys=[],pages=new Set(),treeGen=0;
+const noteCache=new Map();
+async function loadPage(k){
+  if(pages.has(k)) return;
+  const ks=treeKeys.slice(k*PER_TREE,(k+1)*PER_TREE),gen=treeGen;
+  if(!ks.length) return;
+  pages.add(k);
+  try{
+    const miss=ks.filter(x=>!noteCache.has(x));
+    if(miss.length&&DB_URL){
+      const res=await fetch(`${DB_URL}/tree.json?orderBy="$key"&startAt="${miss[0]}"&endAt="${miss[miss.length-1]}"`);
+      if(!res.ok) throw 0;
+      Object.entries(await res.json()||{}).forEach(([key,v])=>noteCache.set(key,v));
+    }
+  }catch(e){if(gen===treeGen) pages.delete(k);throw e;}
+  if(gen!==treeGen) return;
+  ks.forEach((key,j)=>{if(noteCache.has(key)) hangNote(noteCache.get(key),k*PER_TREE+j);});
+}
+const loadFailed=()=>{$('#treeMsg').textContent='쪽지를 불러오지 못했어요. DB 규칙을 확인해 주세요.';};
 function buildDesk(){
   if(deskPaper) return;
   deskPaper=new THREE.Group();
@@ -765,6 +785,7 @@ function showTree(k){
   curTree=(k+usedTrees())%usedTrees();
   camFrom.copy(camera.position);lookFrom.copy(lookNow);treeAt=performance.now()/1000;
   treeVisible(true);updateNav();
+  loadPage(curTree).catch(loadFailed);
 }
 function updateNav(){
   $('#treeNav').classList.toggle('hide',usedTrees()<2);
@@ -787,13 +808,13 @@ async function openTree(){
   $('#treeMsg').textContent='편지를 눌러 쪽지를 써 보세요';
   if(!DB_URL){$('#treeMsg').textContent='미리보기: DB 주소를 넣기 전에는 쪽지가 저장되지 않아요';return;}
   try{
-    const res=await fetch(`${DB_URL}/tree.json?orderBy="$key"&limitToLast=200`);
+    const res=await fetch(`${DB_URL}/tree.json?shallow=true`); // 쪽지 번호 목록만
     if(!res.ok) throw 0;
-    const data=await res.json()||{};
+    const keys=Object.keys(await res.json()||{}).sort().slice(-200);
+    treeGen++;pages.clear();treeKeys=keys;
     treeNotes.forEach(m=>m.removeFromParent());treeNotes=[];
-    Object.keys(data).sort().forEach(k=>hangNote(data[k]));
     if(mode==='tree') showTree(usedTrees()-1); // 가장 최근 트리부터 보여준다
-  }catch{$('#treeMsg').textContent='쪽지를 불러오지 못했어요. DB 규칙을 확인해 주세요.';}
+  }catch{loadFailed();}
 }
 $('#toTree').onclick=openTree;
 $('#fromTree').onclick=()=>{
@@ -849,13 +870,18 @@ $('#hang').onclick=async()=>{
   if(noteStrokes.length){drawNote();n.d=nd.toDataURL('image/png');}
   const btn=$('#hang');btn.disabled=true;
   try{
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
     if(DB_URL){
-      const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       const res=await fetch(`${DB_URL}/tree/${id}.json`,{method:'PUT',body:JSON.stringify(n)});
       if(!res.ok) throw new Error(res.status);
     }
-    const m=hangNote(n);m.userData.born=performance.now()/1000;chime();
-    const k=noteTrees().indexOf(m.parent);
+    noteCache.set(id,n);
+    const no=treeKeys.push(id)-1,k=Math.floor(no/PER_TREE)%5;
+    if(no>=200||pages.has(k)) hangNote(n,no);
+    else await loadPage(k).catch(()=>{pages.add(k);hangNote(n,no);});
+    const m=treeNotes.find(x=>x.userData.n===n);
+    if(m) m.userData.born=performance.now()/1000;
+    chime();
     if(k!==curTree) showTree(k); else updateNav();
     noteText='';noteStrokes=[];$('#noteModal').classList.add('hide');
     $('#treeMsg').textContent='쪽지가 트리에 걸렸어요! 쪽지를 누르면 펼쳐져요';
