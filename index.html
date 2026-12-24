@@ -107,8 +107,8 @@ textarea{height:130px;resize:none}
         <h3>글씨체</h3><div class="row" id="fonts"></div>
         <h3>편지</h3>
         <input type="text" id="to" maxlength="12" placeholder="받는 사람">
-        <textarea id="msg" maxlength="300" placeholder="메리 크리스마스!" style="margin:8px 0"></textarea>
-        <div class="note" style="text-align:right;margin:-4px 0 8px"><span id="count">0</span> / 300</div>
+        <textarea id="msg" maxlength="500" placeholder="메리 크리스마스!" style="margin:8px 0"></textarea>
+        <div class="note" style="text-align:right;margin:-4px 0 8px"><span id="count">0</span> / 500</div>
         <input type="text" id="from" maxlength="12" placeholder="보내는 사람">
         <button class="btn big" id="send">🎄 선물 링크 만들기</button>
       </div>
@@ -590,7 +590,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#tabs button,.tab').forEach(e=>e.classList.remove('on'));
   b.classList.add('on');document.querySelectorAll('.tab')[tab].classList.add('on');$('#body').scrollTop=0;
 });
-$('#msg').oninput=e=>{gift.l.text=e.target.value.slice(0,300);$('#count').textContent=gift.l.text.length;};
+$('#msg').oninput=e=>{gift.l.text=e.target.value.slice(0,500);$('#count').textContent=gift.l.text.length;};
 $('#to').oninput=e=>gift.l.to=e.target.value;
 $('#from').oninput=e=>gift.l.from=e.target.value;
 
@@ -663,7 +663,7 @@ function clean(d){
     o:Object.values(d.o||{}).filter(k=>Object.hasOwn(ITEMS,k)).slice(0,7),
     w:{c:WRAP.includes(d.w?.c)?d.w.c:f.w.c,p:Object.hasOwn(PATTERNS,d.w?.p)?d.w.p:'none',d:img(d.w?.d),ph:img(d.w?.ph)},
     r:{c:RIB.includes(d.r?.c)?d.r.c:f.r.c,p:Object.hasOwn(RIBP,d.r?.p)?d.r.p:'solid'},
-    l:{paper:PAPERS[d.l?.paper]?d.l.paper:0,font:Object.hasOwn(FONTS,d.l?.font)?d.l.font:'Gaegu',to:str(d.l?.to,12),from:str(d.l?.from,12),text:str(d.l?.text,300)}
+    l:{paper:PAPERS[d.l?.paper]?d.l.paper:0,font:Object.hasOwn(FONTS,d.l?.font)?d.l.font:'Gaegu',to:str(d.l?.to,12),from:str(d.l?.from,12),text:str(d.l?.text,500)}
   };
 }
 async function showGift(data){
